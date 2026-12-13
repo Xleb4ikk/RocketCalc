@@ -1,0 +1,6 @@
+# Нормализация переводов строк: в репозитории LF, в рабочей копии — по платформе.
+* text=auto
+
+# Файлы Visual Studio удобнее держать с CRLF.
+*.sln    text eol=crlf
+*.csproj text eol=crlf
