@@ -17,6 +17,7 @@ public class MainForm : Form
     private readonly InputTab _inputTab;
     private readonly ResultsTab _resultsTab = new();
     private readonly PlotsTab _plotsTab = new();
+    private readonly ReferenceTab _referenceTab;
     private readonly TabPage _resultsPage;
 
     public MainForm(IReferenceRepository repository, IRocketCalculator calculator)
@@ -30,14 +31,23 @@ public class MainForm : Form
         _inputTab = new InputTab(repository, calculator);
         _inputTab.CalculateClicked += OnCalculateClicked;
 
+        // Если в справочнике что-то изменили, обновляем списки на вкладке ввода данных
+        _referenceTab = new ReferenceTab(repository);
+        _referenceTab.DataChanged += OnReferenceChanged;
+
         _resultsPage = UiHelper.CreatePage("Результаты", _resultsTab);
 
         _tabs.Dock = DockStyle.Fill;
         _tabs.TabPages.Add(UiHelper.CreatePage("Ввод данных", _inputTab));
         _tabs.TabPages.Add(_resultsPage);
         _tabs.TabPages.Add(UiHelper.CreatePage("Графики", _plotsTab));
-        _tabs.TabPages.Add(UiHelper.CreatePage("Справочник", new ReferenceTab(repository)));
+        _tabs.TabPages.Add(UiHelper.CreatePage("Справочник", _referenceTab));
         Controls.Add(_tabs);
+    }
+
+    private void OnReferenceChanged(object? sender, EventArgs e)
+    {
+        _inputTab.ReloadReference();
     }
 
     private void OnCalculateClicked(object? sender, EventArgs e)

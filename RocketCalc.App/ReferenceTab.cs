@@ -1,60 +1,48 @@
 using System.Windows.Forms;
+using RocketCalc.App.Reference;
 using RocketCalc.Core;
 using RocketCalc.Core.Models;
 
 namespace RocketCalc.App;
 
 /// <summary>
-/// Вкладка «Справочник»: просмотр двигателей, топливных пар и материалов из базы данных.
+/// Вкладка «Справочник»: двигатели и топливные пары можно искать, добавлять, изменять и удалять,
+/// материалы бака — только смотреть.
 /// </summary>
 public class ReferenceTab : UserControl
 {
+    private readonly EnginesView _enginesView;
+    private readonly PropellantsView _propellantsView;
+
+    /// <summary>Двигатели или топливные пары изменились. Другие вкладки должны обновить свои списки.</summary>
+    public event EventHandler? DataChanged;
+
     public ReferenceTab(IReferenceRepository repository)
     {
-        List<Propellant> propellants = repository.GetPropellants();
+        _enginesView = new EnginesView(repository);
+        _propellantsView = new PropellantsView(repository);
+
+        _enginesView.DataChanged += OnEnginesChanged;
+        _propellantsView.DataChanged += OnPropellantsChanged;
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
-        tabs.TabPages.Add(CreateEnginesPage(repository.GetEngines(), propellants));
-        tabs.TabPages.Add(CreatePropellantsPage(propellants));
+        tabs.TabPages.Add(UiHelper.CreatePage("Двигатели", _enginesView));
+        tabs.TabPages.Add(UiHelper.CreatePage("Топливные пары", _propellantsView));
         tabs.TabPages.Add(CreateMaterialsPage(repository.GetMaterials()));
         Controls.Add(tabs);
     }
 
-    private static TabPage CreateEnginesPage(List<Engine> engines, List<Propellant> propellants)
+    private void OnEnginesChanged(object? sender, EventArgs e)
     {
-        DataGridView grid = UiHelper.CreateGrid(
-            "Двигатель", "Топливная пара", "Тяга, кН", "Удельный импульс, с", "Масса, кг", "Длина, м");
-
-        foreach (Engine engine in engines)
-        {
-            Propellant? propellant = propellants.FirstOrDefault(p => p.Id == engine.PropellantId);
-            grid.Rows.Add(
-                engine.Name,
-                propellant?.Name ?? "—",
-                engine.Thrust / 1000,
-                engine.Isp,
-                engine.Mass,
-                engine.Length);
-        }
-
-        return UiHelper.CreatePage("Двигатели", grid);
+        DataChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static TabPage CreatePropellantsPage(List<Propellant> propellants)
+    private void OnPropellantsChanged(object? sender, EventArgs e)
     {
-        DataGridView grid = UiHelper.CreateGrid(
-            "Топливная пара", "Плотность горючего, кг/м³", "Плотность окислителя, кг/м³", "Рекомендуемое O/F");
+        // У двигателей показывается название топливной пары, а в фильтре есть список пар
+        _enginesView.Reload();
 
-        foreach (Propellant propellant in propellants)
-        {
-            grid.Rows.Add(
-                propellant.Name,
-                propellant.FuelDensity,
-                propellant.OxidizerDensity,
-                propellant.DefaultRatio);
-        }
-
-        return UiHelper.CreatePage("Топливные пары", grid);
+        DataChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static TabPage CreateMaterialsPage(List<TankMaterial> materials)

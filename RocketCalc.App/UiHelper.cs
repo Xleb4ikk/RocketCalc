@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -8,13 +9,20 @@ namespace RocketCalc.App;
 /// </summary>
 internal static class UiHelper
 {
+    /// <summary>Таблица из двух колонок «подпись — элемент». Высота подгоняется под содержимое.</summary>
+    public static TableLayoutPanel CreateFieldsTable()
+    {
+        var table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        return table;
+    }
+
     /// <summary>Рамка с заголовком. Внутри таблица из двух колонок: подпись и элемент.</summary>
     public static GroupBox CreateGroup(string title, out TableLayoutPanel table)
     {
         // Таблица прижата к верху рамки, её высота определяется содержимым
-        table = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        table = CreateFieldsTable();
 
         var group = new GroupBox { Text = title, Dock = DockStyle.Fill };
         group.Controls.Add(table);
@@ -46,6 +54,8 @@ internal static class UiHelper
             ReadOnly = true,
             AllowUserToAddRows = false,
             RowHeadersVisible = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,   // выделяется вся строка
+            MultiSelect = false,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         };
 
@@ -55,6 +65,48 @@ internal static class UiHelper
         }
 
         return grid;
+    }
+
+    /// <summary>
+    /// Снова сортирует таблицу по колонке, по которой она была отсортирована до обновления строк.
+    /// (Пока строки добавлялись заново, порядок сбился, хотя стрелка в заголовке осталась.)
+    /// </summary>
+    public static void RestoreSorting(DataGridView grid, DataGridViewColumn? column, SortOrder order)
+    {
+        if (column == null || order == SortOrder.None)
+            return;
+
+        grid.Sort(column, order == SortOrder.Descending ? ListSortDirection.Descending : ListSortDirection.Ascending);
+    }
+
+    /// <summary>Выбирает строку, в Tag которой лежит нужный объект (isWanted возвращает для него true).</summary>
+    public static void SelectRowByTag(DataGridView grid, Func<object?, bool> isWanted)
+    {
+        foreach (DataGridViewRow row in grid.Rows)
+        {
+            if (isWanted(row.Tag))
+            {
+                grid.CurrentCell = row.Cells[0];
+                return;
+            }
+        }
+    }
+
+    /// <summary>Ряд кнопок «Добавить», «Изменить», «Удалить» для редактирования справочника.</summary>
+    public static FlowLayoutPanel CreateEditButtons(EventHandler onAdd, EventHandler onEdit, EventHandler onDelete)
+    {
+        var panel = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        panel.Controls.Add(CreateButton("Добавить...", onAdd));
+        panel.Controls.Add(CreateButton("Изменить...", onEdit));
+        panel.Controls.Add(CreateButton("Удалить", onDelete));
+        return panel;
+    }
+
+    public static Button CreateButton(string text, EventHandler onClick)
+    {
+        var button = new Button { Text = text, AutoSize = true };
+        button.Click += onClick;
+        return button;
     }
 
     /// <summary>Вкладка с одним элементом на всю площадь.</summary>

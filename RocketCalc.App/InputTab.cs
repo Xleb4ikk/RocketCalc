@@ -13,7 +13,11 @@ namespace RocketCalc.App;
 /// </summary>
 public class InputTab : UserControl
 {
+    private readonly IReferenceRepository _repository;
     private readonly IRocketCalculator _calculator;
+
+    // Пока true, изменения в списках не считаются действиями пользователя (идёт обновление справочников)
+    private bool _isReloading;
 
     // Поля ввода
     private readonly ComboBox _propellantBox = new();
@@ -45,10 +49,11 @@ public class InputTab : UserControl
 
     public InputTab(IReferenceRepository repository, IRocketCalculator calculator)
     {
+        _repository = repository;
         _calculator = calculator;
 
         BuildLayout();
-        FillLists(repository);
+        FillLists();
         SetDefaultValues();
         SubscribeToChanges();   // подписываемся в конце, чтобы заполнение не вызывало лишних проверок
         UpdateInfo();
@@ -72,14 +77,14 @@ public class InputTab : UserControl
         if (material == null) errors.Add("Выберите материал бака.");
         if (engine == null) errors.Add("Выберите двигатель.");
 
-        double ratio = ReadNumber(_ratioBox, "Соотношение O/F", errors);
-        double diameter = ReadNumber(_diameterBox, "Диаметр бака", errors);
-        double length = ReadNumber(_lengthBox, "Длина бака", errors);
-        double thicknessMm = ReadNumber(_thicknessBox, "Толщина стенки", errors);
-        double fill = ReadNumber(_fillBox, "Коэффициент заполнения", errors);
-        int engineCount = ReadInteger(_engineCountBox, "Количество двигателей", errors);
-        double payload = ReadNumber(_payloadBox, "Масса нагрузки", errors);
-        double gravity = ReadNumber(_gravityBox, "Ускорение g", errors);
+        double ratio = NumberFields.ReadNumber(_ratioBox, "Соотношение O/F", errors);
+        double diameter = NumberFields.ReadNumber(_diameterBox, "Диаметр бака", errors);
+        double length = NumberFields.ReadNumber(_lengthBox, "Длина бака", errors);
+        double thicknessMm = NumberFields.ReadNumber(_thicknessBox, "Толщина стенки", errors);
+        double fill = NumberFields.ReadNumber(_fillBox, "Коэффициент заполнения", errors);
+        int engineCount = NumberFields.ReadInteger(_engineCountBox, "Количество двигателей", errors);
+        double payload = NumberFields.ReadNumber(_payloadBox, "Масса нагрузки", errors);
+        double gravity = NumberFields.ReadNumber(_gravityBox, "Ускорение g", errors);
 
         if (errors.Count > 0 || propellant == null || material == null || engine == null)
         {
@@ -108,27 +113,6 @@ public class InputTab : UserControl
             input = null;
 
         return errors;
-    }
-
-    /// <summary>Читает число из поля. Допускает и запятую, и точку. Если не получилось — добавляет ошибку.</summary>
-    private static double ReadNumber(TextBox box, string fieldName, List<string> errors)
-    {
-        string text = box.Text.Trim().Replace(',', '.');
-
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
-            return value;
-
-        errors.Add($"Поле «{fieldName}» не заполнено или не является числом.");
-        return 0;
-    }
-
-    private static int ReadInteger(TextBox box, string fieldName, List<string> errors)
-    {
-        if (int.TryParse(box.Text.Trim(), out int value))
-            return value;
-
-        errors.Add($"Поле «{fieldName}» не заполнено или не является целым числом.");
-        return 0;
     }
 
     // ---------- Обновление экрана ----------
@@ -173,20 +157,29 @@ public class InputTab : UserControl
 
     private void OnInputChanged(object? sender, EventArgs e)
     {
+        if (_isReloading)
+            return;
+
         UpdateInfo();
     }
 
     private void OnPropellantChanged(object? sender, EventArgs e)
     {
+        if (_isReloading)
+            return;
+
         // При смене топлива подставляем рекомендуемое O/F для этой пары
         if (_propellantBox.SelectedItem is Propellant propellant)
-            _ratioBox.Text = FormatInput(propellant.DefaultRatio);
+            _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
 
         UpdateInfo();
     }
 
     private void OnEngineChanged(object? sender, EventArgs e)
     {
+        if (_isReloading)
+            return;
+
         if (_engineBox.SelectedItem is Engine engine &&
             _propellantBox.SelectedItem is Propellant propellant &&
             !engine.FitsPropellant(propellant))
@@ -208,31 +201,78 @@ public class InputTab : UserControl
 
     // ---------- Начальное заполнение ----------
 
-    private void FillLists(IReferenceRepository repository)
+    private void FillLists()
+    {
+        _materialBox.DisplayMember = "Name";
+        _materialBox.DataSource = _repository.GetMaterials();
+
+        FillPropellantAndEngineLists();
+    }
+
+    private void FillPropellantAndEngineLists()
     {
         _propellantBox.DisplayMember = "Name";
-        _propellantBox.DataSource = repository.GetPropellants();
-
-        _materialBox.DisplayMember = "Name";
-        _materialBox.DataSource = repository.GetMaterials();
+        _propellantBox.DataSource = _repository.GetPropellants();
 
         _engineBox.DisplayMember = "Name";
-        _engineBox.DataSource = repository.GetEngines();
+        _engineBox.DataSource = _repository.GetEngines();
+    }
+
+    /// <summary>
+    /// Заново читает топливные пары и двигатели из справочника (после того, как их добавили, изменили или удалили).
+    /// То, что пользователь выбрал до этого, остаётся выбранным, если оно ещё есть в справочнике.
+    /// </summary>
+    public void ReloadReference()
+    {
+        int? propellantId = (_propellantBox.SelectedItem as Propellant)?.Id;
+        int? engineId = (_engineBox.SelectedItem as Engine)?.Id;
+
+        _isReloading = true;
+        FillPropellantAndEngineLists();
+        SelectById(_propellantBox, propellantId);
+        SelectById(_engineBox, engineId);
+        _isReloading = false;
+
+        // Если прежняя топливная пара исчезла, выбралась первая в списке — берём для неё рекомендуемое O/F
+        if (_propellantBox.SelectedItem is Propellant propellant && propellant.Id != propellantId)
+            _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
+
+        UpdateInfo();
+    }
+
+    /// <summary>Выбирает в списке элемент с нужным Id. Если такого нет, выбор не меняется.</summary>
+    private static void SelectById(ComboBox box, int? id)
+    {
+        for (int i = 0; i < box.Items.Count; i++)
+        {
+            bool found = box.Items[i] switch
+            {
+                Propellant propellant => propellant.Id == id,
+                Engine engine => engine.Id == id,
+                _ => false
+            };
+
+            if (found)
+            {
+                box.SelectedIndex = i;
+                return;
+            }
+        }
     }
 
     // Значения по умолчанию — пример из задания, чтобы сразу можно было сверить результат
     private void SetDefaultValues()
     {
         if (_propellantBox.SelectedItem is Propellant propellant)
-            _ratioBox.Text = FormatInput(propellant.DefaultRatio);
+            _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
 
-        _diameterBox.Text = FormatInput(3.0);
-        _lengthBox.Text = FormatInput(10);
-        _thicknessBox.Text = FormatInput(6);
-        _fillBox.Text = FormatInput(0.97);
+        _diameterBox.Text = NumberFields.Format(3.0);
+        _lengthBox.Text = NumberFields.Format(10);
+        _thicknessBox.Text = NumberFields.Format(6);
+        _fillBox.Text = NumberFields.Format(0.97);
         _engineCountBox.Text = "1";
-        _payloadBox.Text = FormatInput(5000);
-        _gravityBox.Text = FormatInput(9.81);
+        _payloadBox.Text = NumberFields.Format(5000);
+        _gravityBox.Text = NumberFields.Format(9.81);
     }
 
     private void SubscribeToChanges()
@@ -251,11 +291,6 @@ public class InputTab : UserControl
         _gravityBox.TextChanged += OnInputChanged;
 
         _calculateButton.Click += OnCalculateButtonClick;
-    }
-
-    private static string FormatInput(double value)
-    {
-        return value.ToString(CultureInfo.CurrentCulture);
     }
 
     // ---------- Расположение элементов ----------
@@ -343,7 +378,7 @@ public class InputTab : UserControl
     private Button CreateGravityButton(string text, double gravity)
     {
         var button = new Button { Text = text, AutoSize = true };
-        button.Click += (sender, e) => _gravityBox.Text = FormatInput(gravity);
+        button.Click += (sender, e) => _gravityBox.Text = NumberFields.Format(gravity);
         return button;
     }
 
