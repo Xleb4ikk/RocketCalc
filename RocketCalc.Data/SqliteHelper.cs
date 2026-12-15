@@ -9,8 +9,9 @@ internal static class SqliteHelper
 {
     public static SqliteConnection OpenConnection(string dbPath)
     {
-        // Pooling=False: соединение закрывается сразу, файл базы не остаётся занятым
-        var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False");
+        // Pooling=False: соединение закрывается сразу, файл базы не остаётся занятым.
+        // Foreign Keys=True: база не даёт удалить топливную пару, на которой работают двигатели.
+        var connection = new SqliteConnection($"Data Source={dbPath};Pooling=False;Foreign Keys=True");
         connection.Open();
         return connection;
     }

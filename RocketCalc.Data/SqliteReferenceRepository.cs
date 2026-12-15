@@ -5,7 +5,7 @@ using RocketCalc.Core.Models;
 namespace RocketCalc.Data;
 
 /// <summary>
-/// Читает справочники из файла SQLite.
+/// Читает справочники из файла SQLite, а также добавляет, изменяет и удаляет двигатели и топливные пары.
 /// </summary>
 public class SqliteReferenceRepository : IReferenceRepository
 {
@@ -52,6 +52,84 @@ public class SqliteReferenceRepository : IReferenceRepository
                 row.GetDouble(2)));
     }
 
+    // ---------- Изменение двигателей ----------
+
+    public int AddEngine(Engine engine)
+    {
+        return Insert(
+            """
+            INSERT INTO engines (name, propellant_id, thrust_n, isp_s, mass_kg, length_m)
+            VALUES ($name, $propellantId, $thrust, $isp, $mass, $length)
+            """,
+            ("$name", engine.Name.Trim()),
+            ("$propellantId", engine.PropellantId),
+            ("$thrust", engine.Thrust),
+            ("$isp", engine.Isp),
+            ("$mass", engine.Mass),
+            ("$length", engine.Length));
+    }
+
+    public void UpdateEngine(Engine engine)
+    {
+        Execute(
+            """
+            UPDATE engines
+            SET name = $name, propellant_id = $propellantId,
+                thrust_n = $thrust, isp_s = $isp, mass_kg = $mass, length_m = $length
+            WHERE id = $id
+            """,
+            ("$id", engine.Id),
+            ("$name", engine.Name.Trim()),
+            ("$propellantId", engine.PropellantId),
+            ("$thrust", engine.Thrust),
+            ("$isp", engine.Isp),
+            ("$mass", engine.Mass),
+            ("$length", engine.Length));
+    }
+
+    public void DeleteEngine(int engineId)
+    {
+        Execute("DELETE FROM engines WHERE id = $id", ("$id", engineId));
+    }
+
+    // ---------- Изменение топливных пар ----------
+
+    public int AddPropellant(Propellant propellant)
+    {
+        return Insert(
+            """
+            INSERT INTO propellants (name, fuel_density, oxidizer_density, default_ratio)
+            VALUES ($name, $fuelDensity, $oxidizerDensity, $ratio)
+            """,
+            ("$name", propellant.Name.Trim()),
+            ("$fuelDensity", propellant.FuelDensity),
+            ("$oxidizerDensity", propellant.OxidizerDensity),
+            ("$ratio", propellant.DefaultRatio));
+    }
+
+    public void UpdatePropellant(Propellant propellant)
+    {
+        Execute(
+            """
+            UPDATE propellants
+            SET name = $name, fuel_density = $fuelDensity,
+                oxidizer_density = $oxidizerDensity, default_ratio = $ratio
+            WHERE id = $id
+            """,
+            ("$id", propellant.Id),
+            ("$name", propellant.Name.Trim()),
+            ("$fuelDensity", propellant.FuelDensity),
+            ("$oxidizerDensity", propellant.OxidizerDensity),
+            ("$ratio", propellant.DefaultRatio));
+    }
+
+    public void DeletePropellant(int propellantId)
+    {
+        Execute("DELETE FROM propellants WHERE id = $id", ("$id", propellantId));
+    }
+
+    // ---------- Общий код запросов ----------
+
     /// <summary>Выполняет запрос и превращает каждую строку результата в объект с помощью readRow.</summary>
     private List<T> Query<T>(string sql, Func<SqliteDataReader, T> readRow)
     {
@@ -68,5 +146,35 @@ public class SqliteReferenceRepository : IReferenceRepository
         }
 
         return rows;
+    }
+
+    /// <summary>Выполняет INSERT, UPDATE или DELETE. Значения передаются параметрами, а не вставляются в текст запроса.</summary>
+    private void Execute(string sql, params (string Name, object Value)[] parameters)
+    {
+        using var connection = SqliteHelper.OpenConnection(_dbPath);
+        using var command = CreateCommand(connection, sql, parameters);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Выполняет INSERT и возвращает номер (id) добавленной строки.</summary>
+    private int Insert(string sql, params (string Name, object Value)[] parameters)
+    {
+        using var connection = SqliteHelper.OpenConnection(_dbPath);
+        using var command = CreateCommand(connection, sql + "; SELECT last_insert_rowid()", parameters);
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    private static SqliteCommand CreateCommand(
+        SqliteConnection connection, string sql, (string Name, object Value)[] parameters)
+    {
+        SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        return command;
     }
 }
