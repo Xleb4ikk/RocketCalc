@@ -1,0 +1,45 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup />
+  <ItemGroup>
+    <Compile Update="InputTab.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="MainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="PlotsTab.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="RangeBox.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Update="ReferenceTab.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Reference\EditDialogBase.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Reference\EngineDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Reference\EnginesView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Reference\MaterialDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Reference\MaterialsView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Reference\PropellantDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Reference\PropellantsView.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="ResultsTab.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+  </ItemGroup>
+</Project>
