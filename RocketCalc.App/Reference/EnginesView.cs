@@ -23,12 +23,15 @@ public class EnginesView : UserControl
     private readonly ComboBox _propellantBox = new();
     private readonly RangeBox _thrustRange = new();     // кН
     private readonly RangeBox _ispRange = new();
+    private readonly RangeBox _ratioRange = new();
+    private readonly RangeBox _massFlowRange = new();
     private readonly RangeBox _massRange = new();
     private readonly RangeBox _lengthRange = new();
     private readonly Label _countLabel = new();
 
     private readonly DataGridView _grid = UiHelper.CreateGrid(
-        "Двигатель", "Топливная пара", "Тяга, кН", "Удельный импульс, с", "Масса, кг", "Длина, м");
+        "Двигатель", "Топливная пара", "Тяга, кН", "Удельный импульс, с", "O/F",
+        "Расход топлива, кг/с", "Масса, кг", "Длина, м");
 
     // Пока true, изменения фильтров не обновляют таблицу (чтобы не перерисовывать её по многу раз подряд)
     private bool _isUpdatingFilters;
@@ -85,6 +88,8 @@ public class EnginesView : UserControl
                 propellantName,
                 Units.NewtonsToKilonewtons(engine.Thrust),
                 engine.Isp,
+                engine.MixtureRatio,
+                Math.Round(engine.MassFlow, 1),
                 engine.Mass,
                 engine.Length);
 
@@ -114,6 +119,10 @@ public class EnginesView : UserControl
 
             MinIsp = _ispRange.From,
             MaxIsp = _ispRange.To,
+            MinMixtureRatio = _ratioRange.From,
+            MaxMixtureRatio = _ratioRange.To,
+            MinMassFlow = _massFlowRange.From,
+            MaxMassFlow = _massFlowRange.To,
             MinMass = _massRange.From,
             MaxMass = _massRange.To,
             MinLength = _lengthRange.From,
@@ -163,6 +172,8 @@ public class EnginesView : UserControl
         _propellantBox.SelectedIndex = 0;
         _thrustRange.Clear();
         _ispRange.Clear();
+        _ratioRange.Clear();
+        _massFlowRange.Clear();
         _massRange.Clear();
         _lengthRange.Clear();
         _isUpdatingFilters = false;
@@ -259,6 +270,8 @@ public class EnginesView : UserControl
         _propellantBox.SelectedIndexChanged += OnFilterChanged;
         _thrustRange.RangeChanged += OnFilterChanged;
         _ispRange.RangeChanged += OnFilterChanged;
+        _ratioRange.RangeChanged += OnFilterChanged;
+        _massFlowRange.RangeChanged += OnFilterChanged;
         _massRange.RangeChanged += OnFilterChanged;
         _lengthRange.RangeChanged += OnFilterChanged;
 
@@ -297,8 +310,10 @@ public class EnginesView : UserControl
         AddFilter(table, "Топливная пара", _propellantBox, column: 1, row: 0);
         AddFilter(table, "Тяга, кН", _thrustRange, column: 0, row: 1);
         AddFilter(table, "Удельный импульс, с", _ispRange, column: 1, row: 1);
-        AddFilter(table, "Масса, кг", _massRange, column: 0, row: 2);
-        AddFilter(table, "Длина, м", _lengthRange, column: 1, row: 2);
+        AddFilter(table, "O/F", _ratioRange, column: 0, row: 2);
+        AddFilter(table, "Расход топлива, кг/с", _massFlowRange, column: 1, row: 2);
+        AddFilter(table, "Масса, кг", _massRange, column: 0, row: 3);
+        AddFilter(table, "Длина, м", _lengthRange, column: 1, row: 3);
 
         // Нижняя строка: кнопка сброса и счётчик найденных двигателей
         var resetButton = UiHelper.CreateButton("Сбросить фильтры", OnResetClick);
@@ -309,7 +324,7 @@ public class EnginesView : UserControl
         bottomPanel.Controls.Add(_countLabel);
         _countLabel.Margin = new Padding(12, 8, 0, 0);
 
-        table.Controls.Add(bottomPanel, 0, 3);
+        table.Controls.Add(bottomPanel, 0, 4);
         table.SetColumnSpan(bottomPanel, 4);
 
         var group = new GroupBox { Text = "Фильтры", Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };

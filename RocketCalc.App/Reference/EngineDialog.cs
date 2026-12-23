@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Windows.Forms;
 using RocketCalc.Core;
 using RocketCalc.Core.Models;
@@ -14,6 +15,13 @@ public class EngineDialog : EditDialogBase
     private readonly ComboBox _propellantBox = new();
     private readonly TextBox _thrustBox = new();     // в килоньютонах
     private readonly TextBox _ispBox = new();
+    private readonly TextBox _ratioBox = new();
+    private readonly TextBox _massFlowBox = new()
+    {
+        ReadOnly = true,
+        TabStop = false,
+        BackColor = SystemColors.Control
+    };
     private readonly TextBox _massBox = new();
     private readonly TextBox _lengthBox = new();
 
@@ -42,11 +50,34 @@ public class EngineDialog : EditDialogBase
         AddField("Топливная пара", _propellantBox);
         AddField("Тяга в вакууме, кН", _thrustBox);
         AddField("Удельный импульс в вакууме, с", _ispBox);
+        AddField("Соотношение O/F (окислитель к горючему)", _ratioBox);
+        AddField("Расход топлива, кг/с", _massFlowBox);
         AddField("Масса, кг", _massBox);
         AddField("Длина, м", _lengthBox);
 
+        // Расход топлива не вводится вручную: он считается из тяги и удельного импульса
+        _thrustBox.TextChanged += (sender, e) => UpdateMassFlowPreview();
+        _ispBox.TextChanged += (sender, e) => UpdateMassFlowPreview();
+
         if (engineToEdit != null)
             ShowEngine(engineToEdit);
+    }
+
+    /// <summary>Показывает расчётный расход топлива для текущих тяги и Isp (ṁ = F / (Isp · g₀)).</summary>
+    private void UpdateMassFlowPreview()
+    {
+        bool thrustOk = NumberFields.TryParse(_thrustBox.Text, out double thrustKn) && thrustKn > 0;
+        bool ispOk = NumberFields.TryParse(_ispBox.Text, out double isp) && isp > 0;
+
+        if (thrustOk && ispOk)
+        {
+            double massFlow = RocketFormulas.MassFlow(Units.KilonewtonsToNewtons(thrustKn), isp);
+            _massFlowBox.Text = massFlow.ToString("N2");
+        }
+        else
+        {
+            _massFlowBox.Text = "";
+        }
     }
 
     private void ShowEngine(Engine engine)
@@ -55,6 +86,7 @@ public class EngineDialog : EditDialogBase
         _propellantBox.SelectedItem = _propellants.FirstOrDefault(p => p.Id == engine.PropellantId);
         _thrustBox.Text = NumberFields.Format(Units.NewtonsToKilonewtons(engine.Thrust));
         _ispBox.Text = NumberFields.Format(engine.Isp);
+        _ratioBox.Text = NumberFields.Format(engine.MixtureRatio);
         _massBox.Text = NumberFields.Format(engine.Mass);
         _lengthBox.Text = NumberFields.Format(engine.Length);
     }
@@ -69,6 +101,7 @@ public class EngineDialog : EditDialogBase
 
         double thrustKn = NumberFields.ReadNumber(_thrustBox, "Тяга", errors);
         double isp = NumberFields.ReadNumber(_ispBox, "Удельный импульс", errors);
+        double ratio = NumberFields.ReadNumber(_ratioBox, "Соотношение O/F", errors);
         double mass = NumberFields.ReadNumber(_massBox, "Масса", errors);
         double length = NumberFields.ReadNumber(_lengthBox, "Длина", errors);
 
@@ -81,6 +114,7 @@ public class EngineDialog : EditDialogBase
             propellant.Id,
             Units.KilonewtonsToNewtons(thrustKn),
             isp,
+            ratio,
             mass,
             length);
 

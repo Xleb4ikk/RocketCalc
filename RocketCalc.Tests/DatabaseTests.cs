@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using RocketCalc.Core;
 using RocketCalc.Core.Models;
 using RocketCalc.Data;
@@ -44,6 +45,17 @@ public class DatabaseTests : IDisposable
     }
 
     [Fact]
+    public void EngineFromDatabase_HasItsOwnMixtureRatioAndMassFlow()
+    {
+        var merlin = _repository.GetEngines().First(e => e.Name.StartsWith("Merlin"));
+        var rd180 = _repository.GetEngines().First(e => e.Name.StartsWith("RD-180"));
+
+        Assert.Equal(2.6, merlin.MixtureRatio, 2);
+        Assert.Equal(2.72, rd180.MixtureRatio, 2);
+        Assert.Equal(287.5, merlin.MassFlow, 1);
+    }
+
+    [Fact]
     public void EveryEngine_BelongsToExistingPropellant()
     {
         var propellants = _repository.GetPropellants();
@@ -60,7 +72,7 @@ public class DatabaseTests : IDisposable
     public void AddEngine_SavesItAndGivesNewId()
     {
         var propellant = _repository.GetPropellants().First();
-        var newEngine = new Engine(0, "Тестовый двигатель", propellant.Id, 500_000, 320.5, 700, 2.5);
+        var newEngine = new Engine(0, "Тестовый двигатель", propellant.Id, 500_000, 320.5, 2.5, 700, 2.5);
 
         int newId = _repository.AddEngine(newEngine);
 
@@ -74,12 +86,13 @@ public class DatabaseTests : IDisposable
         var engines = _repository.GetEngines();
         var first = engines[0];
 
-        _repository.UpdateEngine(first with { Name = "Новое название", Thrust = 123_000 });
+        _repository.UpdateEngine(first with { Name = "Новое название", Thrust = 123_000, MixtureRatio = 3.1 });
 
         var after = _repository.GetEngines();
         Assert.Equal(engines.Count, after.Count);
         Assert.Equal("Новое название", after.Single(e => e.Id == first.Id).Name);
         Assert.Equal(123_000, after.Single(e => e.Id == first.Id).Thrust);
+        Assert.Equal(3.1, after.Single(e => e.Id == first.Id).MixtureRatio);
         Assert.Equal(engines[1], after.Single(e => e.Id == engines[1].Id));
     }
 
@@ -96,12 +109,14 @@ public class DatabaseTests : IDisposable
     [Fact]
     public void AddPropellant_SavesItAndItCanBeUsedByNewEngine()
     {
-        int propellantId = _repository.AddPropellant(new Propellant(0, "Метан + жидкий кислород", 422, 1141, 3.6));
+        int propellantId = _repository.AddPropellant(new Propellant(0, "Метан + жидкий кислород", 422, 1141));
 
-        int engineId = _repository.AddEngine(new Engine(0, "Тестовый метановый", propellantId, 2_000_000, 350, 1600, 3.1));
+        int engineId = _repository.AddEngine(
+            new Engine(0, "Тестовый метановый", propellantId, 2_000_000, 350, 3.6, 1600, 3.1));
 
-        Assert.Contains(_repository.GetPropellants(), p => p.Id == propellantId && p.DefaultRatio == 3.6);
-        Assert.Contains(_repository.GetEngines(), e => e.Id == engineId && e.PropellantId == propellantId);
+        Assert.Contains(_repository.GetPropellants(), p => p.Id == propellantId && p.FuelDensity == 422);
+        Assert.Contains(_repository.GetEngines(),
+            e => e.Id == engineId && e.PropellantId == propellantId && e.MixtureRatio == 3.6);
     }
 
     [Fact]
@@ -109,15 +124,15 @@ public class DatabaseTests : IDisposable
     {
         var propellant = _repository.GetPropellants().First();
 
-        _repository.UpdatePropellant(propellant with { DefaultRatio = 2.7 });
+        _repository.UpdatePropellant(propellant with { FuelDensity = 900 });
 
-        Assert.Equal(2.7, _repository.GetPropellants().Single(p => p.Id == propellant.Id).DefaultRatio);
+        Assert.Equal(900, _repository.GetPropellants().Single(p => p.Id == propellant.Id).FuelDensity);
     }
 
     [Fact]
     public void DeletePropellant_WithoutEngines_RemovesIt()
     {
-        int propellantId = _repository.AddPropellant(new Propellant(0, "Метан + жидкий кислород", 422, 1141, 3.6));
+        int propellantId = _repository.AddPropellant(new Propellant(0, "Метан + жидкий кислород", 422, 1141));
 
         _repository.DeletePropellant(propellantId);
 
@@ -138,11 +153,62 @@ public class DatabaseTests : IDisposable
     [Fact]
     public void ChangesArePersisted_WhenRepositoryIsCreatedAgain()
     {
-        _repository.AddEngine(new Engine(0, "Тестовый двигатель", 1, 500_000, 320, 700, 2.5));
+        _repository.AddEngine(new Engine(0, "Тестовый двигатель", 1, 500_000, 320, 3.0, 700, 2.5));
 
         var anotherRepository = new SqliteReferenceRepository(_dbPath);
 
         Assert.Contains(anotherRepository.GetEngines(), e => e.Name == "Тестовый двигатель");
+    }
+
+    [Fact]
+    public void EnsureCreated_UpgradesOldDatabase_MovingRatioFromPropellantToEngine()
+    {
+        string oldDbPath = Path.Combine(Path.GetTempPath(), $"rocketcalc_old_{Guid.NewGuid():N}.db");
+        try
+        {
+            using (var connection = new SqliteConnection($"Data Source={oldDbPath};Pooling=False"))
+            {
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = """
+                    CREATE TABLE propellants (
+                        id               INTEGER PRIMARY KEY,
+                        name             TEXT NOT NULL,
+                        fuel_density     REAL NOT NULL,
+                        oxidizer_density REAL NOT NULL,
+                        default_ratio    REAL NOT NULL
+                    );
+                    CREATE TABLE engines (
+                        id            INTEGER PRIMARY KEY,
+                        name          TEXT NOT NULL,
+                        propellant_id INTEGER NOT NULL REFERENCES propellants(id),
+                        thrust_n      REAL NOT NULL,
+                        isp_s         REAL NOT NULL,
+                        mass_kg       REAL NOT NULL,
+                        length_m      REAL NOT NULL
+                    );
+                    INSERT INTO propellants (id, name, fuel_density, oxidizer_density, default_ratio)
+                        VALUES (1, 'Старая пара', 810, 1141, 2.7);
+                    INSERT INTO engines (id, name, propellant_id, thrust_n, isp_s, mass_kg, length_m)
+                        VALUES (1, 'Старый двигатель', 1, 100000, 300, 500, 3.0);
+                    """;
+                command.ExecuteNonQuery();
+            }
+
+            DatabaseInitializer.EnsureCreated(oldDbPath);
+            var repository = new SqliteReferenceRepository(oldDbPath);
+
+            var migrated = Assert.Single(repository.GetEngines());
+            Assert.Equal("Старый двигатель", migrated.Name);
+            Assert.Equal(2.7, migrated.MixtureRatio, 3);
+
+            int newPropellantId = repository.AddPropellant(new Propellant(0, "Новая пара", 800, 1100));
+            Assert.Contains(repository.GetPropellants(), p => p.Id == newPropellantId);
+        }
+        finally
+        {
+            File.Delete(oldDbPath);
+        }
     }
 
     [Fact]
@@ -155,7 +221,6 @@ public class DatabaseTests : IDisposable
         var input = new RocketInput
         {
             Propellant = propellant,
-            MixtureRatio = propellant.DefaultRatio,
             TankDiameter = 3.0,
             TankLength = 10,
             WallThickness = 0.006,

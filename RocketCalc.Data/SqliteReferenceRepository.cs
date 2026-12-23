@@ -19,19 +19,18 @@ public class SqliteReferenceRepository : IReferenceRepository
     public List<Propellant> GetPropellants()
     {
         return Query(
-            "SELECT id, name, fuel_density, oxidizer_density, default_ratio FROM propellants ORDER BY id",
+            "SELECT id, name, fuel_density, oxidizer_density FROM propellants ORDER BY id",
             row => new Propellant(
                 row.GetInt32(0),
                 row.GetString(1),
                 row.GetDouble(2),
-                row.GetDouble(3),
-                row.GetDouble(4)));
+                row.GetDouble(3)));
     }
 
     public List<Engine> GetEngines()
     {
         return Query(
-            "SELECT id, name, propellant_id, thrust_n, isp_s, mass_kg, length_m FROM engines ORDER BY id",
+            "SELECT id, name, propellant_id, thrust_n, isp_s, mixture_ratio, mass_kg, length_m FROM engines ORDER BY id",
             row => new Engine(
                 row.GetInt32(0),
                 row.GetString(1),
@@ -39,7 +38,8 @@ public class SqliteReferenceRepository : IReferenceRepository
                 row.GetDouble(3),
                 row.GetDouble(4),
                 row.GetDouble(5),
-                row.GetDouble(6)));
+                row.GetDouble(6),
+                row.GetDouble(7)));
     }
 
     public List<TankMaterial> GetMaterials()
@@ -58,13 +58,14 @@ public class SqliteReferenceRepository : IReferenceRepository
     {
         return Insert(
             """
-            INSERT INTO engines (name, propellant_id, thrust_n, isp_s, mass_kg, length_m)
-            VALUES ($name, $propellantId, $thrust, $isp, $mass, $length)
+            INSERT INTO engines (name, propellant_id, thrust_n, isp_s, mixture_ratio, mass_kg, length_m)
+            VALUES ($name, $propellantId, $thrust, $isp, $ratio, $mass, $length)
             """,
             ("$name", engine.Name.Trim()),
             ("$propellantId", engine.PropellantId),
             ("$thrust", engine.Thrust),
             ("$isp", engine.Isp),
+            ("$ratio", engine.MixtureRatio),
             ("$mass", engine.Mass),
             ("$length", engine.Length));
     }
@@ -75,7 +76,8 @@ public class SqliteReferenceRepository : IReferenceRepository
             """
             UPDATE engines
             SET name = $name, propellant_id = $propellantId,
-                thrust_n = $thrust, isp_s = $isp, mass_kg = $mass, length_m = $length
+                thrust_n = $thrust, isp_s = $isp, mixture_ratio = $ratio,
+                mass_kg = $mass, length_m = $length
             WHERE id = $id
             """,
             ("$id", engine.Id),
@@ -83,6 +85,7 @@ public class SqliteReferenceRepository : IReferenceRepository
             ("$propellantId", engine.PropellantId),
             ("$thrust", engine.Thrust),
             ("$isp", engine.Isp),
+            ("$ratio", engine.MixtureRatio),
             ("$mass", engine.Mass),
             ("$length", engine.Length));
     }
@@ -98,13 +101,12 @@ public class SqliteReferenceRepository : IReferenceRepository
     {
         return Insert(
             """
-            INSERT INTO propellants (name, fuel_density, oxidizer_density, default_ratio)
-            VALUES ($name, $fuelDensity, $oxidizerDensity, $ratio)
+            INSERT INTO propellants (name, fuel_density, oxidizer_density)
+            VALUES ($name, $fuelDensity, $oxidizerDensity)
             """,
             ("$name", propellant.Name.Trim()),
             ("$fuelDensity", propellant.FuelDensity),
-            ("$oxidizerDensity", propellant.OxidizerDensity),
-            ("$ratio", propellant.DefaultRatio));
+            ("$oxidizerDensity", propellant.OxidizerDensity));
     }
 
     public void UpdatePropellant(Propellant propellant)
@@ -113,14 +115,13 @@ public class SqliteReferenceRepository : IReferenceRepository
             """
             UPDATE propellants
             SET name = $name, fuel_density = $fuelDensity,
-                oxidizer_density = $oxidizerDensity, default_ratio = $ratio
+                oxidizer_density = $oxidizerDensity
             WHERE id = $id
             """,
             ("$id", propellant.Id),
             ("$name", propellant.Name.Trim()),
             ("$fuelDensity", propellant.FuelDensity),
-            ("$oxidizerDensity", propellant.OxidizerDensity),
-            ("$ratio", propellant.DefaultRatio));
+            ("$oxidizerDensity", propellant.OxidizerDensity));
     }
 
     public void DeletePropellant(int propellantId)

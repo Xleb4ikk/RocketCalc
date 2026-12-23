@@ -8,9 +8,6 @@ public record RocketInput
     /// <summary>Топливная пара.</summary>
     public required Propellant Propellant { get; init; }
 
-    /// <summary>Соотношение окислителя к горючему (O/F).</summary>
-    public required double MixtureRatio { get; init; }
-
     /// <summary>Диаметр бака, м.</summary>
     public required double TankDiameter { get; init; }
 

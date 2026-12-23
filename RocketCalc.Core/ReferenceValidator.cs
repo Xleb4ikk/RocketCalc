@@ -33,6 +33,9 @@ public static class ReferenceValidator
         if (engine.Isp <= 0)
             errors.Add("Удельный импульс должен быть больше нуля.");
 
+        if (engine.MixtureRatio <= 0)
+            errors.Add("Соотношение O/F должно быть больше нуля.");
+
         if (engine.Mass <= 0)
             errors.Add("Масса двигателя должна быть больше нуля.");
 
@@ -61,9 +64,6 @@ public static class ReferenceValidator
 
         if (propellant.OxidizerDensity <= 0)
             errors.Add("Плотность окислителя должна быть больше нуля.");
-
-        if (propellant.DefaultRatio <= 0)
-            errors.Add("Соотношение O/F должно быть больше нуля.");
 
         return errors;
     }

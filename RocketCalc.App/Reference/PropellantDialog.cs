@@ -12,7 +12,6 @@ public class PropellantDialog : EditDialogBase
     private readonly TextBox _nameBox = new();
     private readonly TextBox _fuelDensityBox = new();
     private readonly TextBox _oxidizerDensityBox = new();
-    private readonly TextBox _ratioBox = new();
 
     private readonly int _propellantId;
     private readonly List<Propellant> _existingPropellants;
@@ -31,7 +30,6 @@ public class PropellantDialog : EditDialogBase
         AddField("Название (горючее + окислитель)", _nameBox);
         AddField("Плотность горючего, кг/м³", _fuelDensityBox);
         AddField("Плотность окислителя, кг/м³", _oxidizerDensityBox);
-        AddField("Рекомендуемое O/F (окислитель к горючему)", _ratioBox);
 
         if (propellantToEdit != null)
             ShowPropellant(propellantToEdit);
@@ -42,7 +40,6 @@ public class PropellantDialog : EditDialogBase
         _nameBox.Text = propellant.Name;
         _fuelDensityBox.Text = NumberFields.Format(propellant.FuelDensity);
         _oxidizerDensityBox.Text = NumberFields.Format(propellant.OxidizerDensity);
-        _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
     }
 
     protected override List<string> ReadFields()
@@ -51,12 +48,11 @@ public class PropellantDialog : EditDialogBase
 
         double fuelDensity = NumberFields.ReadNumber(_fuelDensityBox, "Плотность горючего", errors);
         double oxidizerDensity = NumberFields.ReadNumber(_oxidizerDensityBox, "Плотность окислителя", errors);
-        double ratio = NumberFields.ReadNumber(_ratioBox, "Соотношение O/F", errors);
 
         if (errors.Count > 0)
             return errors;
 
-        var propellant = new Propellant(_propellantId, _nameBox.Text.Trim(), fuelDensity, oxidizerDensity, ratio);
+        var propellant = new Propellant(_propellantId, _nameBox.Text.Trim(), fuelDensity, oxidizerDensity);
 
         // Остальные проверки (название, положительные числа) делает ядро
         errors.AddRange(ReferenceValidator.ValidatePropellant(propellant, _existingPropellants));

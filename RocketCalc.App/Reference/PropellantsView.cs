@@ -14,7 +14,7 @@ public class PropellantsView : UserControl
     private List<Propellant> _propellants = new();
 
     private readonly DataGridView _grid = UiHelper.CreateGrid(
-        "Топливная пара", "Плотность горючего, кг/м³", "Плотность окислителя, кг/м³", "Рекомендуемое O/F");
+        "Топливная пара", "Плотность горючего, кг/м³", "Плотность окислителя, кг/м³");
 
     /// <summary>Справочник изменился (пара добавлена, изменена или удалена).</summary>
     public event EventHandler? DataChanged;
@@ -51,8 +51,7 @@ public class PropellantsView : UserControl
             int rowIndex = _grid.Rows.Add(
                 propellant.Name,
                 propellant.FuelDensity,
-                propellant.OxidizerDensity,
-                propellant.DefaultRatio);
+                propellant.OxidizerDensity);
 
             _grid.Rows[rowIndex].Tag = propellant;      // по Tag находим пару, когда строку выбрали
         }

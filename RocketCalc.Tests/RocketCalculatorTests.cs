@@ -14,14 +14,13 @@ public class RocketCalculatorTests
     // Исходные данные из примера в задании
     private static RocketInput CreateExampleInput()
     {
-        var propellant = new Propellant(1, "RP-1 + жидкий кислород", 810, 1141, 2.6);
-        var engine = new Engine(1, "Merlin 1D Vacuum", 1, 981_000, 348, 470, 3.5);
+        var propellant = new Propellant(1, "RP-1 + жидкий кислород", 810, 1141);
+        var engine = new Engine(1, "Merlin 1D Vacuum", 1, 981_000, 348, 2.6, 470, 3.5);
         var material = new TankMaterial(1, "Алюминиевый сплав", 2700);
 
         return new RocketInput
         {
             Propellant = propellant,
-            MixtureRatio = 2.6,
             TankDiameter = 3.0,
             TankLength = 10,
             WallThickness = 0.006,
@@ -67,6 +66,25 @@ public class RocketCalculatorTests
 
         Assert.Equal(3.0, result.Diameter, 2);
         Assert.Equal(16.5, result.Length, 2);
+    }
+
+    [Fact]
+    public void Engine_MassFlow_IsCalculatedFromThrustAndIsp()
+    {
+        var engine = CreateExampleInput().Engine;
+
+        Assert.Equal(287.5, engine.MassFlow, 1);
+    }
+
+    [Fact]
+    public void Calculate_TwoEngines_DoublesTotalMassFlow()
+    {
+        var input = CreateExampleInput() with { EngineCount = 2 };
+
+        var result = _calculator.Calculate(input);
+
+        Assert.Equal(574.9, result.MassFlow, 1);
+        Assert.Equal(981_000 * 2, result.Thrust, 0);
     }
 
     [Fact]
@@ -121,7 +139,7 @@ public class RocketCalculatorTests
     [Fact]
     public void Validate_EngineFromAnotherPropellant_ReturnsError()
     {
-        var hydrogenEngine = new Engine(2, "RL10B-2", 2, 110_100, 465.5, 301, 4.15);
+        var hydrogenEngine = new Engine(2, "RL10B-2", 2, 110_100, 465.5, 5.5, 301, 4.15);
         var input = CreateExampleInput() with { Engine = hydrogenEngine };
 
         var errors = _calculator.Validate(input);

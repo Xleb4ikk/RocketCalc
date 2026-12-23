@@ -10,13 +10,13 @@ public class EngineFilterTests
     private const int Kerosene = 1;
     private const int Hydrogen = 2;
 
-    // Id, название, топливная пара, тяга (Н), Isp (с), масса (кг), длина (м)
+    // Id, название, топливная пара, тяга (Н), Isp (с), O/F, масса (кг), длина (м)
     private readonly List<Engine> _engines = new()
     {
-        new Engine(1, "Merlin 1D Vacuum", Kerosene, 981_000, 348, 470, 3.5),
-        new Engine(2, "RD-180", Kerosene, 4_150_000, 338, 5480, 3.56),
-        new Engine(3, "RL10B-2", Hydrogen, 110_100, 465.5, 301, 4.15),
-        new Engine(4, "RS-25", Hydrogen, 2_279_000, 452.3, 3177, 4.3),
+        new Engine(1, "Merlin 1D Vacuum", Kerosene, 981_000, 348, 2.6, 470, 3.5),
+        new Engine(2, "RD-180", Kerosene, 4_150_000, 338, 2.72, 5480, 3.56),
+        new Engine(3, "RL10B-2", Hydrogen, 110_100, 465.5, 5.5, 301, 4.15),
+        new Engine(4, "RS-25", Hydrogen, 2_279_000, 452.3, 6.0, 3177, 4.3),
     };
 
     private static List<string> Names(List<Engine> engines)
@@ -61,6 +61,23 @@ public class EngineFilterTests
     {
         Assert.Equal(new[] { "RL10B-2", "RS-25" }, Names(new EngineFilter { MinIsp = 400 }.Apply(_engines)));
         Assert.Equal(new[] { "Merlin 1D Vacuum", "RD-180" }, Names(new EngineFilter { MaxIsp = 350 }.Apply(_engines)));
+    }
+
+    [Fact]
+    public void ByMixtureRatioRange_KeepsEnginesInsideRange()
+    {
+        var filter = new EngineFilter { MinMixtureRatio = 2.5, MaxMixtureRatio = 3.0 };
+
+        Assert.Equal(new[] { "Merlin 1D Vacuum", "RD-180" }, Names(filter.Apply(_engines)));
+    }
+
+    [Fact]
+    public void ByMassFlowRange_FiltersByDerivedMassFlow()
+    {
+        var filter = new EngineFilter { MinMassFlow = 100, MaxMassFlow = 600 };
+
+        Assert.Equal(new[] { "Merlin 1D Vacuum", "RS-25" }, Names(filter.Apply(_engines)));
+        Assert.Equal(new[] { "RL10B-2" }, Names(new EngineFilter { MaxMassFlow = 30 }.Apply(_engines)));
     }
 
     [Fact]

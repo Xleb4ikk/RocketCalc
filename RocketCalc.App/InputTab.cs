@@ -21,7 +21,6 @@ public class InputTab : UserControl
 
     // Поля ввода
     private readonly ComboBox _propellantBox = new();
-    private readonly TextBox _ratioBox = new();
     private readonly TextBox _diameterBox = new();
     private readonly TextBox _lengthBox = new();
     private readonly TextBox _thicknessBox = new();     // в миллиметрах
@@ -38,6 +37,8 @@ public class InputTab : UserControl
     private readonly Label _tankMassValue = new();
     private readonly Label _thrustValue = new();
     private readonly Label _ispValue = new();
+    private readonly Label _ratioValue = new();
+    private readonly Label _massFlowValue = new();
     private readonly Label _enginesMassValue = new();
     private readonly Label _dryMassValue = new();
 
@@ -77,7 +78,6 @@ public class InputTab : UserControl
         if (material == null) errors.Add("Выберите материал бака.");
         if (engine == null) errors.Add("Выберите двигатель.");
 
-        double ratio = NumberFields.ReadNumber(_ratioBox, "Соотношение O/F", errors);
         double diameter = NumberFields.ReadNumber(_diameterBox, "Диаметр бака", errors);
         double length = NumberFields.ReadNumber(_lengthBox, "Длина бака", errors);
         double thicknessMm = NumberFields.ReadNumber(_thicknessBox, "Толщина стенки", errors);
@@ -95,7 +95,6 @@ public class InputTab : UserControl
         input = new RocketInput
         {
             Propellant = propellant,
-            MixtureRatio = ratio,
             TankDiameter = diameter,
             TankLength = length,
             WallThickness = thicknessMm / 1000,     // из миллиметров в метры
@@ -136,6 +135,8 @@ public class InputTab : UserControl
         _tankMassValue.Text = result.TankMass.ToString("N0");
         _thrustValue.Text = (result.Thrust / 1000).ToString("N0");
         _ispValue.Text = input.Engine.Isp.ToString("N1");
+        _ratioValue.Text = input.Engine.MixtureRatio.ToString("N2");
+        _massFlowValue.Text = result.MassFlow.ToString("N1");
         _enginesMassValue.Text = result.EnginesMass.ToString("N0");
         _dryMassValue.Text = result.DryMass.ToString("N0");
     }
@@ -149,6 +150,8 @@ public class InputTab : UserControl
         _tankMassValue.Text = noValue;
         _thrustValue.Text = noValue;
         _ispValue.Text = noValue;
+        _ratioValue.Text = noValue;
+        _massFlowValue.Text = noValue;
         _enginesMassValue.Text = noValue;
         _dryMassValue.Text = noValue;
     }
@@ -167,10 +170,6 @@ public class InputTab : UserControl
     {
         if (_isReloading)
             return;
-
-        // При смене топлива подставляем рекомендуемое O/F для этой пары
-        if (_propellantBox.SelectedItem is Propellant propellant)
-            _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
 
         UpdateInfo();
     }
@@ -206,11 +205,6 @@ public class InputTab : UserControl
         _materialBox.DisplayMember = "Name";
         _materialBox.DataSource = _repository.GetMaterials();
 
-        FillPropellantAndEngineLists();
-    }
-
-    private void FillPropellantAndEngineLists()
-    {
         _propellantBox.DisplayMember = "Name";
         _propellantBox.DataSource = _repository.GetPropellants();
 
@@ -228,14 +222,10 @@ public class InputTab : UserControl
         int? engineId = (_engineBox.SelectedItem as Engine)?.Id;
 
         _isReloading = true;
-        FillPropellantAndEngineLists();
+        FillLists();
         SelectById(_propellantBox, propellantId);
         SelectById(_engineBox, engineId);
         _isReloading = false;
-
-        // Если прежняя топливная пара исчезла, выбралась первая в списке — берём для неё рекомендуемое O/F
-        if (_propellantBox.SelectedItem is Propellant propellant && propellant.Id != propellantId)
-            _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
 
         UpdateInfo();
     }
@@ -263,9 +253,6 @@ public class InputTab : UserControl
     // Значения по умолчанию — пример из задания, чтобы сразу можно было сверить результат
     private void SetDefaultValues()
     {
-        if (_propellantBox.SelectedItem is Propellant propellant)
-            _ratioBox.Text = NumberFields.Format(propellant.DefaultRatio);
-
         _diameterBox.Text = NumberFields.Format(3.0);
         _lengthBox.Text = NumberFields.Format(10);
         _thicknessBox.Text = NumberFields.Format(6);
@@ -281,7 +268,6 @@ public class InputTab : UserControl
         _engineBox.SelectedIndexChanged += OnEngineChanged;
         _materialBox.SelectedIndexChanged += OnInputChanged;
 
-        _ratioBox.TextChanged += OnInputChanged;
         _diameterBox.TextChanged += OnInputChanged;
         _lengthBox.TextChanged += OnInputChanged;
         _thicknessBox.TextChanged += OnInputChanged;
@@ -300,8 +286,8 @@ public class InputTab : UserControl
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(8) };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 35));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 20));
 
         root.Controls.Add(CreateFuelGroup(), 0, 0);
@@ -323,7 +309,6 @@ public class InputTab : UserControl
         _propellantBox.DropDownStyle = ComboBoxStyle.DropDownList;
 
         UiHelper.AddRow(table, "Топливная пара", _propellantBox);
-        UiHelper.AddRow(table, "Соотношение O/F", _ratioBox);
         UiHelper.AddRow(table, "Плотность смеси, кг/м³", _densityValue);
         return group;
     }
@@ -354,6 +339,8 @@ public class InputTab : UserControl
         UiHelper.AddRow(table, "Количество", _engineCountBox);
         UiHelper.AddRow(table, "Суммарная тяга, кН", _thrustValue);
         UiHelper.AddRow(table, "Удельный импульс, с", _ispValue);
+        UiHelper.AddRow(table, "Соотношение O/F", _ratioValue);
+        UiHelper.AddRow(table, "Расход топлива, кг/с", _massFlowValue);
         UiHelper.AddRow(table, "Масса двигателей, кг", _enginesMassValue);
         return group;
     }

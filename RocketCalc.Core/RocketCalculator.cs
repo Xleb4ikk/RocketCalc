@@ -18,8 +18,8 @@ public class RocketCalculator : IRocketCalculator
         if (!input.Engine.FitsPropellant(input.Propellant))
             errors.Add(input.Engine.GetMismatchMessage(input.Propellant));
 
-        if (input.MixtureRatio <= 0)
-            errors.Add("Соотношение O/F должно быть больше нуля.");
+        if (input.Engine.MixtureRatio <= 0)
+            errors.Add("Соотношение O/F двигателя должно быть больше нуля.");
 
         if (input.TankDiameter <= 0)
             errors.Add("Диаметр бака должен быть больше нуля.");
@@ -55,7 +55,7 @@ public class RocketCalculator : IRocketCalculator
 
         // 1-3. Топливо: плотность смеси, объём бака, масса топлива
         double density = RocketFormulas.MixtureDensity(
-            input.Propellant.FuelDensity, input.Propellant.OxidizerDensity, input.MixtureRatio);
+            input.Propellant.FuelDensity, input.Propellant.OxidizerDensity, input.Engine.MixtureRatio);
         double volume = RocketFormulas.TankVolume(input.TankDiameter, input.TankLength);
         double propellantMass = RocketFormulas.PropellantMass(volume, density, input.FillFactor);
 
@@ -69,7 +69,7 @@ public class RocketCalculator : IRocketCalculator
         // 6-7. Δv, суммарная тяга, расход топлива, время работы
         double deltaV = RocketFormulas.DeltaV(input.Engine.Isp, startMass, dryMass);
         double thrust = input.Engine.Thrust * input.EngineCount;
-        double massFlow = RocketFormulas.MassFlow(thrust, input.Engine.Isp);
+        double massFlow = input.Engine.MassFlow * input.EngineCount;
         double burnTime = propellantMass / massFlow;
 
         var result = new RocketResult

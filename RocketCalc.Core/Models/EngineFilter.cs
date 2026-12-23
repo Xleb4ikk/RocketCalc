@@ -20,6 +20,12 @@ public record EngineFilter
     public double? MinIsp { get; init; }
     public double? MaxIsp { get; init; }
 
+    public double? MinMixtureRatio { get; init; }
+    public double? MaxMixtureRatio { get; init; }
+
+    public double? MinMassFlow { get; init; }
+    public double? MaxMassFlow { get; init; }
+
     public double? MinMass { get; init; }
     public double? MaxMass { get; init; }
 
@@ -33,6 +39,8 @@ public record EngineFilter
             && (PropellantId == null || engine.PropellantId == PropellantId)
             && IsInRange(engine.Thrust, MinThrust, MaxThrust)
             && IsInRange(engine.Isp, MinIsp, MaxIsp)
+            && IsInRange(engine.MixtureRatio, MinMixtureRatio, MaxMixtureRatio)
+            && IsInRange(engine.MassFlow, MinMassFlow, MaxMassFlow)
             && IsInRange(engine.Mass, MinMass, MaxMass)
             && IsInRange(engine.Length, MinLength, MaxLength);
     }
