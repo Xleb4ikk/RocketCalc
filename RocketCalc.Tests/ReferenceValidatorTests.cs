@@ -20,6 +20,12 @@ public class ReferenceValidatorTests
         new Engine(2, "RL10B-2", 2, 110_100, 465.5, 5.5, 301, 4.15),
     };
 
+    private readonly List<TankMaterial> _materials = new()
+    {
+        new TankMaterial(1, "Алюминиевый сплав", 2700),
+        new TankMaterial(2, "Углепластик", 1600),
+    };
+
     // ---------- Двигатели ----------
 
     [Fact]
@@ -119,5 +125,49 @@ public class ReferenceValidatorTests
         var unused = new Propellant(3, "Метан + жидкий кислород", 422, 1141);
 
         Assert.Null(ReferenceValidator.GetPropellantDeleteError(unused, _engines));
+    }
+
+    // ---------- Материалы бака ----------
+
+    [Fact]
+    public void Material_WithCorrectData_HasNoErrors()
+    {
+        var material = new TankMaterial(0, "Титановый сплав", 4430);
+
+        Assert.Empty(ReferenceValidator.ValidateMaterial(material, _materials));
+    }
+
+    [Fact]
+    public void Material_WithEmptyName_IsRejected()
+    {
+        var material = new TankMaterial(0, "   ", 4430);
+
+        Assert.Single(ReferenceValidator.ValidateMaterial(material, _materials));
+    }
+
+    [Fact]
+    public void Material_WithExistingName_IsRejectedEvenIfCaseDiffers()
+    {
+        var material = new TankMaterial(0, " углепластик ", 1600);
+
+        Assert.Single(ReferenceValidator.ValidateMaterial(material, _materials));
+    }
+
+    [Fact]
+    public void Material_EditedWithoutChangingName_IsNotConsideredDuplicate()
+    {
+        var edited = new TankMaterial(1, "Алюминиевый сплав", 2750);
+
+        Assert.Empty(ReferenceValidator.ValidateMaterial(edited, _materials));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Material_WithNotPositiveDensity_IsRejected(double density)
+    {
+        var material = new TankMaterial(0, "Титановый сплав", density);
+
+        Assert.Single(ReferenceValidator.ValidateMaterial(material, _materials));
     }
 }

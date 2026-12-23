@@ -14,7 +14,7 @@ public interface IReferenceRepository
     List<Engine> GetEngines();
     List<TankMaterial> GetMaterials();
 
-    // ---------- Изменение двигателей и топливных пар ----------
+    // ---------- Изменение двигателей, топливных пар и материалов ----------
     // Проверять данные (ReferenceValidator) нужно до вызова этих методов.
     // У нового объекта Id не задан (передают 0): номер ему присваивает хранилище.
 
@@ -33,4 +33,12 @@ public interface IReferenceRepository
     void UpdatePropellant(Propellant propellant);
 
     void DeletePropellant(int propellantId);
+
+    /// <summary>Добавляет материал бака. Возвращает присвоенный ему номер.</summary>
+    int AddMaterial(TankMaterial material);
+
+    /// <summary>Заменяет данные материала с тем же Id.</summary>
+    void UpdateMaterial(TankMaterial material);
+
+    void DeleteMaterial(int materialId);
 }

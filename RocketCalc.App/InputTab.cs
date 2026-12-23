@@ -202,6 +202,11 @@ public class InputTab : UserControl
 
     private void FillLists()
     {
+        FillReferenceLists();
+    }
+
+    private void FillReferenceLists()
+    {
         _materialBox.DisplayMember = "Name";
         _materialBox.DataSource = _repository.GetMaterials();
 
@@ -213,16 +218,19 @@ public class InputTab : UserControl
     }
 
     /// <summary>
-    /// Заново читает топливные пары и двигатели из справочника (после того, как их добавили, изменили или удалили).
+    /// Заново читает топливные пары, двигатели и материалы из справочника
+    /// (после того, как их добавили, изменили или удалили).
     /// То, что пользователь выбрал до этого, остаётся выбранным, если оно ещё есть в справочнике.
     /// </summary>
     public void ReloadReference()
     {
+        int? materialId = (_materialBox.SelectedItem as TankMaterial)?.Id;
         int? propellantId = (_propellantBox.SelectedItem as Propellant)?.Id;
         int? engineId = (_engineBox.SelectedItem as Engine)?.Id;
 
         _isReloading = true;
-        FillLists();
+        FillReferenceLists();
+        SelectById(_materialBox, materialId);
         SelectById(_propellantBox, propellantId);
         SelectById(_engineBox, engineId);
         _isReloading = false;
@@ -237,6 +245,7 @@ public class InputTab : UserControl
         {
             bool found = box.Items[i] switch
             {
+                TankMaterial material => material.Id == id,
                 Propellant propellant => propellant.Id == id,
                 Engine engine => engine.Id == id,
                 _ => false

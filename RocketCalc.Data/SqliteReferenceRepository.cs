@@ -5,7 +5,8 @@ using RocketCalc.Core.Models;
 namespace RocketCalc.Data;
 
 /// <summary>
-/// Читает справочники из файла SQLite, а также добавляет, изменяет и удаляет двигатели и топливные пары.
+/// Читает справочники из файла SQLite, а также добавляет, изменяет и удаляет двигатели,
+/// топливные пары и материалы бака.
 /// </summary>
 public class SqliteReferenceRepository : IReferenceRepository
 {
@@ -127,6 +128,37 @@ public class SqliteReferenceRepository : IReferenceRepository
     public void DeletePropellant(int propellantId)
     {
         Execute("DELETE FROM propellants WHERE id = $id", ("$id", propellantId));
+    }
+
+    // ---------- Изменение материалов бака ----------
+
+    public int AddMaterial(TankMaterial material)
+    {
+        return Insert(
+            """
+            INSERT INTO materials (name, density)
+            VALUES ($name, $density)
+            """,
+            ("$name", material.Name.Trim()),
+            ("$density", material.Density));
+    }
+
+    public void UpdateMaterial(TankMaterial material)
+    {
+        Execute(
+            """
+            UPDATE materials
+            SET name = $name, density = $density
+            WHERE id = $id
+            """,
+            ("$id", material.Id),
+            ("$name", material.Name.Trim()),
+            ("$density", material.Density));
+    }
+
+    public void DeleteMaterial(int materialId)
+    {
+        Execute("DELETE FROM materials WHERE id = $id", ("$id", materialId));
     }
 
     // ---------- Общий код запросов ----------

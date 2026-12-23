@@ -151,6 +151,39 @@ public class DatabaseTests : IDisposable
     }
 
     [Fact]
+    public void AddMaterial_SavesItAndGivesNewId()
+    {
+        var newMaterial = new TankMaterial(0, "Титановый сплав", 4430);
+
+        int newId = _repository.AddMaterial(newMaterial);
+
+        var saved = _repository.GetMaterials().Single(m => m.Id == newId);
+        Assert.Equal(newMaterial with { Id = newId }, saved);
+    }
+
+    [Fact]
+    public void UpdateMaterial_ChangesItsValues()
+    {
+        var material = _repository.GetMaterials().First();
+
+        _repository.UpdateMaterial(material with { Name = "Новое название", Density = 3000 });
+
+        var after = _repository.GetMaterials().Single(m => m.Id == material.Id);
+        Assert.Equal("Новое название", after.Name);
+        Assert.Equal(3000, after.Density);
+    }
+
+    [Fact]
+    public void DeleteMaterial_RemovesIt()
+    {
+        var material = _repository.GetMaterials().First();
+
+        _repository.DeleteMaterial(material.Id);
+
+        Assert.DoesNotContain(_repository.GetMaterials(), m => m.Id == material.Id);
+    }
+
+    [Fact]
     public void ChangesArePersisted_WhenRepositoryIsCreatedAgain()
     {
         _repository.AddEngine(new Engine(0, "Тестовый двигатель", 1, 500_000, 320, 3.0, 700, 2.5));

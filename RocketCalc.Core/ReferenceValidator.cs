@@ -69,6 +69,26 @@ public static class ReferenceValidator
     }
 
     /// <summary>
+    /// Проверяет материал бака, который добавляют или изменяют.
+    /// </summary>
+    /// <param name="material">Проверяемый материал (у нового Id = 0).</param>
+    /// <param name="allMaterials">Все материалы справочника — для проверки, что название не повторяется.</param>
+    public static List<string> ValidateMaterial(TankMaterial material, List<TankMaterial> allMaterials)
+    {
+        var errors = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(material.Name))
+            errors.Add("Укажите название материала.");
+        else if (allMaterials.Any(m => m.Id != material.Id && IsSameName(m.Name, material.Name)))
+            errors.Add($"Материал «{material.Name.Trim()}» уже есть в справочнике.");
+
+        if (material.Density <= 0)
+            errors.Add("Плотность материала должна быть больше нуля.");
+
+        return errors;
+    }
+
+    /// <summary>
     /// Можно ли удалить топливную пару. Пару, на которой работают двигатели, удалять нельзя:
     /// эти двигатели остались бы без топлива. Возвращает текст причины или null, если удалять можно.
     /// </summary>

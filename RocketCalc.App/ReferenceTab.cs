@@ -1,34 +1,36 @@
 using System.Windows.Forms;
 using RocketCalc.App.Reference;
 using RocketCalc.Core;
-using RocketCalc.Core.Models;
 
 namespace RocketCalc.App;
 
 /// <summary>
 /// Вкладка «Справочник»: двигатели и топливные пары можно искать, добавлять, изменять и удалять,
-/// материалы бака — только смотреть.
+/// материалы бака — добавлять, изменять и удалять.
 /// </summary>
 public class ReferenceTab : UserControl
 {
     private readonly EnginesView _enginesView;
     private readonly PropellantsView _propellantsView;
+    private readonly MaterialsView _materialsView;
 
-    /// <summary>Двигатели или топливные пары изменились. Другие вкладки должны обновить свои списки.</summary>
+    /// <summary>Справочники изменились. Другие вкладки должны обновить свои списки.</summary>
     public event EventHandler? DataChanged;
 
     public ReferenceTab(IReferenceRepository repository)
     {
         _enginesView = new EnginesView(repository);
         _propellantsView = new PropellantsView(repository);
+        _materialsView = new MaterialsView(repository);
 
         _enginesView.DataChanged += OnEnginesChanged;
         _propellantsView.DataChanged += OnPropellantsChanged;
+        _materialsView.DataChanged += OnMaterialsChanged;
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
         tabs.TabPages.Add(UiHelper.CreatePage("Двигатели", _enginesView));
         tabs.TabPages.Add(UiHelper.CreatePage("Топливные пары", _propellantsView));
-        tabs.TabPages.Add(CreateMaterialsPage(repository.GetMaterials()));
+        tabs.TabPages.Add(UiHelper.CreatePage("Материалы", _materialsView));
         Controls.Add(tabs);
     }
 
@@ -45,15 +47,8 @@ public class ReferenceTab : UserControl
         DataChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private static TabPage CreateMaterialsPage(List<TankMaterial> materials)
+    private void OnMaterialsChanged(object? sender, EventArgs e)
     {
-        DataGridView grid = UiHelper.CreateGrid("Материал", "Плотность, кг/м³");
-
-        foreach (TankMaterial material in materials)
-        {
-            grid.Rows.Add(material.Name, material.Density);
-        }
-
-        return UiHelper.CreatePage("Материалы", grid);
+        DataChanged?.Invoke(this, EventArgs.Empty);
     }
 }
